@@ -1,0 +1,60 @@
+{
+  "id": "010-duplicate-rows",
+  "number": "010",
+  "title": "Duplicate Rows",
+  "summary": "Scrolling the orders list shows some orders twice and never shows others, while the total stays right.",
+  "difficulty": "Beginner",
+  "type": "Debug",
+  "estimatedMinutes": 25,
+  "stack": [
+    "Express",
+    "TypeScript",
+    "PostgreSQL"
+  ],
+  "skills": [
+    "SQL",
+    "pagination",
+    "sorting",
+    "debugging"
+  ],
+  "status": "live",
+  "incident": "Pantry Lane's warehouse team packs orders by scrolling the back-office orders list. Since the Fieldmarket marketplace integration went live, some orders turn up twice as they scroll and others never appear at all, so they only get packed when a customer chases them. The counter at the top always says 200 orders, and every order is in the database.",
+  "expectedBehavior": [
+    "Scrolling from page 1 to the last page shows every order exactly once, at any page size and with any status filter.",
+    "The list stays newest first across page boundaries, and asking for the same page twice returns the same orders.",
+    "The response shape, the page numbers and the total stay exactly as they are."
+  ],
+  "evidence": [
+    "[orders] page=2 pageSize=20 status=all → 20 rows of 200 ids=180,179,178,…,163,161,164,160,159",
+    "[orders] page=3 pageSize=20 status=all → 20 rows of 200 ids=159,164,158,157,156,…,142,141",
+    "npm run scroll · total reported by the API: 200 · rows shown while scrolling: 200 · different orders seen: 197",
+    "order 164 appeared on pages 2 and 3 · order 159 appeared on pages 2 and 3 · order 127 appeared on pages 4 and 5 · 3 order(s) never appeared at all"
+  ],
+  "evidenceTitle": "orders API log and npm run scroll · 20 orders per page",
+  "mission": "Reproduce the repeated and missing orders by walking every page, work out why neighbouring pages overlap even though the total is right, then make every page slice one fixed list without changing the API contract.",
+  "hints": [
+    "Look at the createdAt of an order that appears twice, and at the orders next to it in the database. What do they have in common?",
+    "Each page is a separate query with its own LIMIT and OFFSET. When several rows are equal on everything in the ORDER BY, PostgreSQL may return them in any order, and that order can differ between page 2 and page 3.",
+    "Give the sort a unique tie-breaker so every row has exactly one position: ORDER BY created_at DESC, id DESC. Keyset pagination on (created_at, id) works for the same reason."
+  ],
+  "prerequisites": "You need Node.js 20+, npm, and Docker with Compose or PostgreSQL 16.",
+  "setup": [
+    {
+      "title": "Install dependencies",
+      "commands": "npm ci\ncp .env.example .env"
+    },
+    {
+      "title": "Start and seed PostgreSQL",
+      "commands": "docker compose up -d --wait\nnpm run db:setup",
+      "note": "The seed creates 200 orders from one morning in the challenge_010 schema; every quarter of an hour a Fieldmarket batch arrives."
+    },
+    {
+      "title": "Run the API and walk every page",
+      "commands": "npm run api\nnpm run scroll",
+      "note": "Use two terminals. The API and the orders screen listen on 127.0.0.1:3010; npm run scroll walks every page 20 at a time and reports repeated and missing orders."
+    }
+  ],
+  "investigate": "Run npm run scroll (try other page sizes and npm run scroll -- 10 new), then look up the repeated and missing orders in challenge_010.orders. Compare their created_at values with their neighbours', read the list query in server/orders/orders.repository.ts, and see how npm run import stamps a new marketplace batch. Keep page numbers, page sizes, filters and the response shape exactly as they are.",
+  "testCommand": "npm test",
+  "verifyNote": "The orders API contract tests pass on the starter. The scrolling tests intentionally fail until the bug is fixed: they walk every page at several page sizes and status filters, and check that each order appears exactly once."
+}
