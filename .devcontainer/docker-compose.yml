@@ -14,11 +14,11 @@ services:
     image: postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_DB: devboard
-      POSTGRES_USER: devboard
-      POSTGRES_PASSWORD: devboard
+      POSTGRES_DB: compilefox
+      POSTGRES_USER: compilefox
+      POSTGRES_PASSWORD: compilefox
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U devboard -d devboard']
+      test: ['CMD-SHELL', 'pg_isready -U compilefox -d compilefox']
       interval: 3s
       timeout: 5s
       retries: 20
